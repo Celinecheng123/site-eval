@@ -1,0 +1,808 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>选址评估测算工具</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="选址评估">
+<meta name="theme-color" content="#722ed1">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,'PingFang SC','Microsoft YaHei',sans-serif;background:#f0f2f5;min-height:100vh;padding:20px;-webkit-font-smoothing:antialiased}
+.container{max-width:860px;margin:0 auto}
+
+/* Tab Nav */
+.tab-nav{display:flex;gap:4px;margin-bottom:16px;overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:2px}
+.tab-btn{flex:1;min-width:70px;padding:10px 6px;border:none;border-radius:10px 10px 0 0;background:#e8e8e8;color:#666;font-size:13px;font-weight:600;cursor:pointer;transition:all .2s;white-space:nowrap;text-align:center}
+.tab-btn.active{background:#722ed1;color:#fff;box-shadow:0 2px 8px rgba(114,46,209,.3)}
+.tab-btn:hover:not(.active){background:#d9d9d9}
+
+/* Header */
+.header{background:linear-gradient(135deg,#722ed1 0%,#531dab 100%);border-radius:16px;padding:24px 32px;color:#fff;margin-bottom:20px;box-shadow:0 4px 20px rgba(114,46,209,.3)}
+.header h1{font-size:20px;font-weight:700;margin-bottom:4px}
+.header p{font-size:13px;opacity:.85}
+
+/* Card */
+.card{background:#fff;border-radius:12px;padding:20px 24px;margin-bottom:16px;box-shadow:0 2px 8px rgba(0,0,0,.05)}
+.card-title{font-size:14px;font-weight:600;color:#722ed1;margin-bottom:16px;display:flex;align-items:center;gap:6px}
+.card-title::before{content:'';width:3px;height:14px;background:#722ed1;border-radius:2px}
+
+/* Form */
+.form-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px}
+.form-item{margin-bottom:0}
+.form-item label{display:block;font-size:13px;color:#555;margin-bottom:6px;font-weight:500}
+.form-item label span.unit{color:#999;font-weight:400;margin-left:3px}
+.form-item input,.form-item select{width:100%;border:1.5px solid #e0e0e0;border-radius:8px;padding:10px 12px;font-size:15px;color:#1a1a1a;transition:border-color .2s,box-shadow .2s;outline:none;background:#fafafa;-webkit-appearance:none}
+.form-item input:focus,.form-item select:focus{border-color:#722ed1;box-shadow:0 0 0 3px rgba(114,46,209,.12);background:#fff}
+.form-item input.highlight-input{border-color:#722ed1;background:#f9f0ff;font-weight:600;color:#531dab;font-size:16px}
+.form-item input.cost-input{border-color:#faad14;background:#fffbe6;font-weight:500;color:#874d00}
+.hint{font-size:11px;color:#bbb;margin-top:4px}
+.hint-edit{font-size:11px;color:#faad14;margin-top:3px}
+.section-divider{display:flex;align-items:center;gap:10px;margin:18px 0 14px;font-size:12px;color:#bbb}
+.section-divider::before,.section-divider::after{content:'';flex:1;height:1px;background:#eee}
+
+/* Result */
+.result-section{display:none}.result-section.show{display:block}
+
+/* Hero */
+.hero-result{text-align:center;padding:28px 20px;margin-bottom:16px;border-radius:14px;background:linear-gradient(135deg,#f9f0ff 0%,#f0f5ff 100%);border:2px solid #d3adf7}
+.hero-result .hero-label{font-size:14px;color:#666;margin-bottom:8px;font-weight:500}
+.hero-result .hero-number{font-size:52px;font-weight:800;color:#722ed1;line-height:1;letter-spacing:-2px}
+.hero-result .hero-unit{font-size:18px;color:#b37feb;font-weight:600;margin-left:4px}
+.hero-result .hero-sub{margin-top:10px;font-size:13px;color:#888;line-height:1.6}
+.hero-result .hero-sub strong{color:#333}
+.hero-result.danger{background:linear-gradient(135deg,#fff1f0 0%,#fff2e8 100%);border-color:#ffa39e}
+.hero-result.danger .hero-number{color:#cf1322}
+.hero-result.danger .hero-unit{color:#ff7875}
+.hero-result.warn{background:linear-gradient(135deg,#fff7e6 0%,#fffbe6 100%);border-color:#ffd591}
+.hero-result.warn .hero-number{color:#d46b08}
+.hero-result.warn .hero-unit{color:#ffc069}
+
+/* Breakdown */
+.breakdown{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.bk-card{background:#fafafa;border:1px solid #eee;border-radius:10px;padding:14px 16px}
+.bk-card .bk-title{font-size:12px;color:#999;margin-bottom:8px}
+.bk-card .bk-value{font-size:22px;font-weight:700;color:#333}
+.bk-card .bk-desc{font-size:11px;color:#bbb;margin-top:4px;line-height:1.4}
+
+/* Table */
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+thead tr th{background:#f9f0ff;color:#722ed1;padding:10px 12px;text-align:center;font-weight:600;border:1px solid #d3adf7;white-space:nowrap}
+tbody tr td{padding:9px 12px;border:1px solid #f0f0f0;text-align:center;color:#333;white-space:nowrap}
+tbody tr:nth-child(even) td{background:#fafafa}
+tbody tr.highlight td{background:#fff7e6;font-weight:700;color:#d46b08}
+tbody tr.label-row td{background:#f6ffed;color:#389e0d;font-weight:600}
+tbody tr.current-row td{background:#f9f0ff;font-weight:700;color:#722ed1}
+tbody tr.danger-row td{background:#fff1f0;font-weight:700;color:#cf1322}
+tbody tr.good-row td{background:#f6ffed;font-weight:700;color:#237804}
+
+/* Verdict */
+.verdict{border-radius:10px;padding:14px 16px;margin-top:14px;font-size:13px;line-height:1.8;display:flex;align-items:flex-start;gap:10px}
+.verdict.safe{background:#f6ffed;border:1px solid #b7eb8f;color:#237804}
+.verdict.warn{background:#fff7e6;border:1px solid #ffd591;color:#874d00}
+.verdict.danger{background:#fff1f0;border:1px solid #ffa39e;color:#820014}
+.verdict-icon{font-size:20px;flex-shrink:0;margin-top:1px}
+.verdict strong{font-size:14px}
+
+/* Decision Grid */
+.decision-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+.decision-item{border-radius:10px;padding:14px 16px;text-align:center}
+.decision-item.di-pass{background:#f6ffed;border:2px solid #52c41a}
+.decision-item.di-fail{background:#fff1f0;border:2px solid #ff4d4f}
+.decision-item.di-warn{background:#fff7e6;border:2px solid #faad14}
+.di-icon{font-size:28px;margin-bottom:6px}
+.di-label{font-size:12px;color:#888;margin-bottom:4px}
+.di-value{font-size:16px;font-weight:700}
+.di-desc{font-size:11px;color:#aaa;margin-top:4px}
+
+/* Report */
+.report-section{display:none}.report-section.show{display:block}
+.report-block{border-left:4px solid #d3adf7;background:#fafaff;padding:16px 20px;margin:12px 0;border-radius:0 10px 10px 0}
+.report-block h3{font-size:15px;color:#531dab;margin-bottom:10px}
+.report-block p{font-size:13px;color:#444;line-height:1.9;margin-bottom:6px}
+.report-block p:last-child{margin-bottom:0}
+.report-block p strong{color:#333}
+.report-block.warn-block{border-left-color:#faad14;background:#fffdf5}
+.report-block.danger-block{border-left-color:#ff4d4f;background:#fff7f6}
+.report-block.safe-block{border-left-color:#52c41a;background:#f0fff0}
+
+/* Scenario tabs */
+.scenario-tabs{display:flex;gap:6px;margin:12px 0;flex-wrap:wrap}
+.sc-btn{padding:6px 14px;border:1.5px solid #d9d9d9;border-radius:20px;background:#fff;color:#666;font-size:12px;font-weight:600;cursor:pointer;transition:all .2s}
+.sc-btn.active{background:#722ed1;color:#fff;border-color:#722ed1}
+.sc-btn:hover:not(.active){border-color:#722ed1;color:#722ed1}
+
+footer{text-align:center;font-size:11px;color:#ccc;margin-top:8px;padding-bottom:20px}
+
+/* Print */
+@media print{.tab-nav,.header p{display:none}.header{background:#722ed1!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}.card{break-inside:avoid;box-shadow:none;border:1px solid #eee}}
+
+/* Responsive */
+@media(max-width:600px){
+  body{padding:12px}
+  .header{padding:18px 20px;border-radius:12px;margin-bottom:12px}
+  .header h1{font-size:17px}
+  .card{padding:14px 16px;margin-bottom:12px;border-radius:10px}
+  .form-grid{grid-template-columns:1fr;gap:12px}
+  .hero-result{padding:22px 14px;border-radius:10px;margin-bottom:12px}
+  .hero-result .hero-number{font-size:44px}
+  .breakdown,.decision-grid{gap:8px}
+  .bk-card,.decision-item{padding:10px 12px}
+  .bk-card .bk-value{font-size:18px}
+  table{font-size:11.5px}
+  thead tr th,tbody tr td{padding:7px 8px}
+  .section-divider{margin:14px 0 10px}
+  .tab-btn{font-size:11px;padding:8px 4px}
+  .scenario-tabs{gap:4px}
+  .sc-btn{font-size:11px;padding:5px 10px}
+}
+</style>
+</head>
+<body>
+<div class="container">
+<div class="header">
+  <h1>🏢 转转二手车 · 选址评估测算工具</h1>
+  <p>输入场地参数与经营数据，自动生成投资回报分析与专业评估报告</p>
+</div>
+
+<!-- Tab 1: 评估测算 -->
+<div id="tab1">
+<div class="card">
+  <div class="card-title">
+    📌 基础信息
+    <span style="display:inline-flex;align-items:center;gap:4px;font-size:11px;color:#52c41a;font-weight:500;margin-left:auto"><span style="width:5px;height:5px;background:#52c41a;border-radius:50%;animation:pulse 1.5s infinite"></span> 输入即算</span>
+  </div>
+  <div class="form-grid">
+    <div class="form-item">
+      <label>场地名称 <span class="unit">（可选）</span></label>
+      <input type="text" id="siteName" value="" placeholder="例：番禺大石展厅" oninput="calculate()">
+    </div>
+    <div class="form-item">
+      <label>租赁面积 <span class="unit">（㎡）</span></label>
+      <input type="number" id="area" class="highlight-input" value="7000" min="0" inputmode="decimal" oninput="calculate()">
+      <div class="hint">展厅+办公总面积</div>
+    </div>
+    <div class="form-item">
+      <label>月租金单价 <span class="unit">（元/㎡/月）</span></label>
+      <input type="number" id="rentUnit" class="highlight-input" value="35" min="0" step="0.5" inputmode="decimal" oninput="calculate()">
+      <div class="hint">含税单价</div>
+    </div>
+    <div class="form-item">
+      <label>物业费单价 <span class="unit">（元/㎡/月）</span></label>
+      <input type="number" id="propertyUnit" value="5" min="0" step="0.5" inputmode="decimal" oninput="calculate()">
+    </div>
+    <div class="form-item">
+      <label>租赁年限 <span class="unit">（年）</span></label>
+      <input type="number" id="leaseYears" value="10" min="1" max="30" inputmode="numeric" oninput="calculate()">
+    </div>
+    <div class="form-item">
+      <label>递增方式</label>
+      <select id="increaseMode" onchange="onModeChange()" style="padding:10px 12px;border:1.5px solid #e0e0e0;border-radius:8px;font-size:15px;color:#1a1a1a;background:#fafafa;width:100%;outline:none">
+        <option value="none">不递增（固定租金）</option>
+        <option value="every1">每年递增</option>
+        <option value="every2" selected>每2年递增</option>
+        <option value="every3">每3年递增</option>
+        <option value="custom">自定义递增</option>
+      </select>
+    </div>
+    <div class="form-item" id="increaseRateItem">
+      <label>每次递增率 <span class="unit">（%）</span></label>
+      <input type="number" id="rentIncrease" value="5" min="0" max="50" step="1" inputmode="decimal" oninput="calculate()">
+      <div class="hint">每次递增时租金上浮比例</div>
+    </div>
+    <div class="form-item" id="intervalItem" style="display:none">
+      <label>递增间隔 <span class="unit">（年）</span></label>
+      <input type="number" id="increaseInterval" value="2" min="1" max="10" step="1" inputmode="numeric" oninput="calculate()">
+      <div class="hint">每隔几年递增一次</div>
+    </div>
+    <div class="form-item">
+      <label>免租月份 <span class="unit">（月）</span></label>
+      <input type="number" id="freeMonths" value="3" min="0" max="12" inputmode="numeric" oninput="calculate()">
+      <div class="hint">装修期间免租</div>
+    </div>
+    <div class="form-item">
+      <label>初始投入 <span class="unit">（万元）</span></label>
+      <input type="number" id="initialInvest" value="500" min="0" step="10" inputmode="decimal" oninput="calculate()">
+      <div class="hint">装修+押金+设备</div>
+    </div>
+  </div>
+
+  <div class="section-divider">经营数据</div>
+
+  <div class="form-grid">
+    <div class="form-item">
+      <label>预计月营业额 <span class="unit">（万元）</span></label>
+      <input type="number" id="monthlyRevenue" value="350" min="0" step="10" inputmode="decimal" oninput="calculate()">
+      <div class="hint-edit">预估月销售总额</div>
+    </div>
+    <div class="form-item">
+      <label>综合毛利率 <span class="unit">（%）</span></label>
+      <input type="number" id="grossMargin" value="15" min="0" max="100" step="0.5" inputmode="decimal" oninput="calculate()">
+      <div class="hint-edit">含整备、销售成本</div>
+    </div>
+    <div class="form-item">
+      <label>月人工成本 <span class="unit">（万元）</span></label>
+      <input type="number" id="laborCost" value="30" min="0" step="1" inputmode="decimal" oninput="calculate()">
+      <div class="hint-edit">含薪资社保绩效</div>
+    </div>
+    <div class="form-item">
+      <label>月水电杂费 <span class="unit">（万元）</span></label>
+      <input type="number" id="utilityCost" value="5" min="0" step="0.5" inputmode="decimal" oninput="calculate()">
+    </div>
+    <div class="form-item">
+      <label>月营销费用 <span class="unit">（万元）</span></label>
+      <input type="number" id="marketingCost" value="8" min="0" step="1" inputmode="decimal" oninput="calculate()">
+      <div class="hint-edit">广告、引流、活动</div>
+    </div>
+    <div class="form-item">
+      <label>月其他费用 <span class="unit">（万元）</span></label>
+      <input type="number" id="otherCost" value="3" min="0" step="0.5" inputmode="decimal" oninput="calculate()">
+      <div class="hint-edit">保险、办公、杂项</div>
+    </div>
+  </div>
+</div>
+
+<!-- Results -->
+<div class="result-section" id="resultSection">
+  <!-- Core Metrics -->
+  <div class="card">
+    <div class="card-title">📊 核心指标总览</div>
+    <div class="hero-result" id="heroResult"></div>
+    <div class="breakdown" id="breakdown"></div>
+  </div>
+
+  <!-- Cost Breakdown -->
+  <div class="card">
+    <div class="card-title">💰 月度成本结构</div>
+    <div class="breakdown" id="costBreakdown"></div>
+  </div>
+
+  <!-- Decision Matrix -->
+  <div class="card">
+    <div class="card-title">✅ 决策快检</div>
+    <div class="decision-grid" id="decisionGrid"></div>
+    <div id="verdictBox"></div>
+  </div>
+
+  <!-- Rent Sensitivity -->
+  <div class="card">
+    <div class="card-title">📈 租金敏感度分析</div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>情景</th><th>月租金</th><th>月净利润</th><th>利润率</th><th>回本月数</th><th>租金占比</th><th>评级</th></tr></thead>
+        <tbody id="sensitivityBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Multi-year Forecast -->
+  <div class="card">
+    <div class="card-title">📅 合同期逐年现金流预测 <span style="font-size:11px;color:#888;font-weight:400;margin-left:6px" id="increaseLabel"></span></div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>年份</th><th>递增档位</th><th>月租金</th><th>年租金</th><th>年净利润</th><th>累计利润</th></tr></thead>
+        <tbody id="forecastBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- Tab 2: 评估报告 -->
+<div id="tab2">
+<div class="report-section" id="reportSection">
+  <div class="card">
+    <div class="card-title">📋 专业选址评估报告</div>
+    <div id="reportContent"></div>
+    <div style="text-align:center;margin-top:16px">
+      <button onclick="window.print()" style="padding:10px 28px;border:none;border-radius:8px;background:#722ed1;color:#fff;font-size:14px;font-weight:600;cursor:pointer">🖨️ 打印报告</button>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- Tab 3: 多场地对比 -->
+<div id="tab3">
+<div class="card">
+  <div class="card-title">🔍 多场地对比评分</div>
+  <p style="font-size:13px;color:#888;margin-bottom:14px;line-height:1.6">对比最多4个场地，填写参数后自动评分排名。评分维度：租金合理性(25%)、盈利能力(25%)、回本速度(25%)、综合性价比(25%)</p>
+  
+  <div class="scenario-tabs" id="siteTabs">
+    <button class="sc-btn active" onclick="switchSite(0)">场地 A</button>
+    <button class="sc-btn" onclick="switchSite(1)">场地 B</button>
+    <button class="sc-btn" onclick="switchSite(2)">场地 C</button>
+    <button class="sc-btn" onclick="switchSite(3)">场地 D</button>
+  </div>
+
+  <div id="siteForms"></div>
+  <button onclick="compareSites()" style="width:100%;padding:12px;border:none;border-radius:10px;background:#722ed1;color:#fff;font-size:15px;font-weight:600;cursor:pointer;margin-top:16px;transition:opacity .2s" onmouseover="this.style.opacity='0.85'" onmouseout="this.style.opacity='1'">🔍 开始对比</button>
+  <div id="compareResult" style="margin-top:16px"></div>
+</div>
+</div>
+
+<footer>© 转转二手车选址评估测算工具 · 仅供内部参考</footer>
+</div>
+
+<script>
+// ===== Tab Switching =====
+let currentTab = 1;
+function switchTab(t) {
+  currentTab = t;
+  document.querySelectorAll('.tab-btn').forEach((b,i) => b.classList.toggle('active', i === t-1));
+  document.getElementById('tab1').style.display = t===1 ? 'block' : 'none';
+  document.getElementById('tab2').style.display = t===2 ? 'block' : 'none';
+  document.getElementById('tab3').style.display = t===3 ? 'block' : 'none';
+  if (t === 2) generateReport();
+  if (t === 3 && !sitesInited) initSites();
+}
+
+// ===== Data Helpers =====
+function V(id) { return parseFloat(document.getElementById(id).value) || 0; }
+function fmt(n) { return n == null || isNaN(n) ? '-' : Math.round(n).toLocaleString('zh-CN'); }
+function fmtW(n) { return n == null || isNaN(n) ? '-' : (n/10000).toFixed(1) + ' 万'; }
+function fmtP(n) { return n == null || isNaN(n) ? '-' : n.toFixed(1) + '%'; }
+function fmtM(n) { return n == null || isNaN(n) ? '-' : n.toFixed(1) + ' 月'; }
+
+// ===== Increase Mode =====
+function onModeChange() {
+  const mode = document.getElementById('increaseMode').value;
+  const intervalItem = document.getElementById('intervalItem');
+  const rateItem = document.getElementById('increaseRateItem');
+  if (mode === 'none') {
+    intervalItem.style.display = 'none';
+    rateItem.style.display = 'none';
+  } else if (mode === 'custom') {
+    intervalItem.style.display = '';
+    rateItem.style.display = '';
+  } else {
+    intervalItem.style.display = 'none';
+    rateItem.style.display = '';
+  }
+  calculate();
+}
+
+function getIncreaseParams() {
+  const mode = document.getElementById('increaseMode').value;
+  let interval = 0, rate = 0;
+  if (mode === 'every1') { interval = 1; rate = V('rentIncrease') / 100; }
+  else if (mode === 'every2') { interval = 2; rate = V('rentIncrease') / 100; }
+  else if (mode === 'every3') { interval = 3; rate = V('rentIncrease') / 100; }
+  else if (mode === 'custom') { interval = Math.max(1, Math.round(V('increaseInterval'))); rate = V('rentIncrease') / 100; }
+  return { interval, rate, mode };
+}
+
+// Get the month rent for a given year (1-based), base rent, increase params
+function getYearMonthRent(baseMonthRent, year, interval, rate) {
+  if (interval <= 0 || rate <= 0) return baseMonthRent;
+  const bumps = Math.floor((year - 1) / interval);
+  return baseMonthRent * Math.pow(1 + rate, bumps);
+}
+
+function getIncreaseLabel(mode, rate, interval) {
+  if (mode === 'none') return '固定租金';
+  const pct = (rate * 100).toFixed(0);
+  if (mode === 'every1') return '每年递增' + pct + '%';
+  if (mode === 'every2') return '每2年递增' + pct + '%';
+  if (mode === 'every3') return '每3年递增' + pct + '%';
+  return '每' + interval + '年递增' + pct + '%';
+}
+
+// ===== Main Calc =====
+function calc(rentUnitOverride) {
+  const area = V('area');
+  const rentUnit = rentUnitOverride != null ? rentUnitOverride : V('rentUnit');
+  const propUnit = V('propertyUnit');
+  const years = V('leaseYears');
+  const freeM = V('freeMonths');
+  const invest = V('initialInvest') * 10000;
+  const revenue = V('monthlyRevenue') * 10000;
+  const margin = V('grossMargin') / 100;
+  const labor = V('laborCost') * 10000;
+  const utility = V('utilityCost') * 10000;
+  const marketing = V('marketingCost') * 10000;
+  const other = V('otherCost') * 10000;
+  const incP = getIncreaseParams();
+
+  const monthRent = area * rentUnit;
+  const monthProp = area * propUnit;
+  const monthRentTotal = monthRent + monthProp;
+  const year1MonthRent = monthRentTotal;
+  const year1Rent = year1MonthRent * 12;
+  
+  // Calculate total rent over lease with increase schedule
+  let totalRent = 0;
+  for (let y = 1; y <= years; y++) {
+    totalRent += getYearMonthRent(monthRentTotal, y, incP.interval, incP.rate) * 12;
+  }
+  // Subtract free months from first year
+  totalRent -= monthRentTotal * freeM;
+  
+  const avgYearRent = totalRent / years;
+  const monthGross = revenue * margin;
+  const monthFixed = labor + utility + marketing + other;
+  const maxRent = monthGross - monthFixed;
+  const monthProfit = monthGross - monthFixed - monthRentTotal;
+  const rentPct = revenue > 0 ? (monthRentTotal / revenue * 100) : 0;
+  const pingxiao = area > 0 ? (revenue / area) : 0;
+  const payback = monthProfit > 0 ? (invest / monthProfit) : 999;
+
+  return { area, rentUnit, propUnit, years, freeM, invest, revenue, margin, labor, utility, marketing, other,
+           incP, monthRent, monthProp, monthRentTotal, year1MonthRent, year1Rent, totalRent, avgYearRent,
+           monthGross, monthFixed, maxRent, monthProfit, rentPct, pingxiao, payback };
+}
+
+function rentVerdict(pct) { return pct <= 8 ? {t:'优质',c:'#237804',bg:'#f6ffed',b:'#b7eb8f'} : pct <= 12 ? {t:'合理',c:'#389e0d',bg:'#f6ffed',b:'#b7eb8f'} : pct <= 15 ? {t:'谨慎',c:'#d46b08',bg:'#fff7e6',b:'#ffd591'} : {t:'不建议',c:'#cf1322',bg:'#fff1f0',b:'#ffa39e'}; }
+function profitVerdict(p) { return p > 0 ? {t:'持续盈利',c:'#237804',bg:'#f6ffed',b:'#b7eb8f',icon:'✅'} : p === 0 ? {t:'盈亏平衡',c:'#d46b08',bg:'#fff7e6',b:'#ffd591',icon:'⚠️'} : {t:'亏损',c:'#cf1322',bg:'#fff1f0',b:'#ffa39e',icon:'🚨'}; }
+function paybackVerdict(m) { return m <= 24 ? {t:'合理',c:'#237804',bg:'#f6ffed',b:'#b7eb8f'} : m <= 36 ? {t:'偏长',c:'#d46b08',bg:'#fff7e6',b:'#ffd591'} : {t:'风险过高',c:'#cf1322',bg:'#fff1f0',b:'#ffa39e'}; }
+
+function overallScore(d) {
+  let s = 0;
+  if (d.rentPct <= 8) s += 30; else if (d.rentPct <= 12) s += 22; else if (d.rentPct <= 15) s += 12; else s += 3;
+  if (d.monthProfit > 0) { s += d.monthProfit > d.revenue * 0.05 ? 30 : d.monthProfit > 0 ? 20 : 10; }
+  if (d.payback <= 24) s += 30; else if (d.payback <= 36) s += 18; else s += 5;
+  if (d.pingxiao >= 500) s += 10; else if (d.pingxiao >= 300) s += 7; else if (d.pingxiao >= 100) s += 3;
+  return s;
+}
+
+function gradeLabel(s) {
+  if (s >= 85) return {g:'A',c:'#237804',d:'强烈推荐选址'}; 
+  if (s >= 70) return {g:'B+',c:'#389e0d',d:'推荐选址，建议签约'};
+  if (s >= 55) return {g:'B',c:'#d46b08',d:'基本可行，建议压价'};
+  if (s >= 40) return {g:'C',c:'#faad14',d:'风险较大，需重新谈判'};
+  return {g:'D',c:'#cf1322',d:'不建议签约'};
+}
+
+function calculate() {
+  const d = calc();
+  document.getElementById('resultSection').classList.add('show');
+  const score = overallScore(d);
+  const grade = gradeLabel(score);
+  const rv = rentVerdict(d.rentPct);
+  const pv = profitVerdict(d.monthProfit);
+  const pbv = paybackVerdict(d.payback);
+
+  // Hero
+  const heroEl = document.getElementById('heroResult');
+  heroEl.className = 'hero-result' + (score < 40 ? ' danger' : score < 55 ? ' warn' : '');
+  heroEl.innerHTML = `
+    <div class="hero-label">🎯 综合评分</div>
+    <div><span class="hero-number">${score}</span><span class="hero-unit">/ 100</span></div>
+    <div class="hero-sub">
+      等级 <strong>${grade.g}</strong> — ${grade.d}<br>
+      ${d.monthProfit >= 0 ? '月净利润 <strong>' + fmtW(d.monthProfit) + '</strong>，回本周期 <strong>' + fmtM(d.payback) + '</strong>' : '⚠️ 月亏损 <strong>' + fmtW(Math.abs(d.monthProfit)) + '</strong>'}
+    </div>`;
+
+  // Key Breakdown
+  document.getElementById('breakdown').innerHTML = `
+    <div class="bk-card"><div class="bk-title">📈 月净利润</div><div class="bk-value" style="color:${pv.c}">${fmtW(d.monthProfit)}</div><div class="bk-desc">毛利 ${fmtW(d.monthGross)} - 成本 ${fmtW(d.monthFixed + d.monthRentTotal)}</div></div>
+    <div class="bk-card"><div class="bk-title">💰 坪效</div><div class="bk-value" style="color:#1677ff">${fmt(d.pingxiao)} 元</div><div class="bk-desc">${fmtW(d.revenue)} ÷ ${fmt(d.area)}㎡</div></div>
+    <div class="bk-card"><div class="bk-title">🏠 月租金总支出</div><div class="bk-value" style="color:#cf1322">${fmtW(d.monthRentTotal)}</div><div class="bk-desc">基础租金 ${fmtW(d.monthRent)} + 物业 ${fmtW(d.monthProp)}</div></div>
+    <div class="bk-card"><div class="bk-title">📋 递增方式</div><div class="bk-value" style="color:#531dab;font-size:16px">${getIncreaseLabel(d.incP.mode, d.incP.rate, d.incP.interval)}</div><div class="bk-desc">合同期总租金 ${fmtW(d.totalRent)}，月均 ${fmtW(d.avgYearRent/12)}</div></div>
+    <div class="bk-card"><div class="bk-title">⏱️ 回本周期</div><div class="bk-value" style="color:${pbv.c}">${d.payback >= 999 ? '无法回本' : fmtM(d.payback)}</div><div class="bk-desc">${fmtW(d.invest)} ÷ ${fmtW(d.monthProfit)}/月</div></div>`;
+
+  // Cost Breakdown
+  document.getElementById('costBreakdown').innerHTML = `
+    <div class="bk-card"><div class="bk-title">📦 月固定经营成本</div><div class="bk-value" style="color:#d46b08">${fmtW(d.monthFixed)}</div><div class="bk-desc">人工 ${fmtW(d.labor)} + 水电 ${fmtW(d.utility)} + 营销 ${fmtW(d.marketing)} + 其他 ${fmtW(d.other)}</div></div>
+    <div class="bk-card"><div class="bk-title">📊 租金占营业额比</div><div class="bk-value" style="color:${rv.c}">${fmtP(d.rentPct)}</div><div class="bk-desc">${fmtW(d.monthRentTotal)} ÷ ${fmtW(d.revenue)}</div></div>
+    <div class="bk-card"><div class="bk-title">💵 月毛利额</div><div class="bk-value" style="color:#531dab">${fmtW(d.monthGross)}</div><div class="bk-desc">营业额 ${fmtW(d.revenue)} × 毛利率 ${V('grossMargin')}%</div></div>
+    <div class="bk-card"><div class="bk-title">🔝 可承受最高月租金</div><div class="bk-value" style="color:${d.maxRent > d.monthRentTotal ? '#237804' : '#cf1322'}">${fmtW(d.maxRent)}</div><div class="bk-desc">${d.maxRent >= d.monthRentTotal ? '当前租金在承受范围内' : '⚠️ 超出承受能力 ' + fmtW(d.monthRentTotal - d.maxRent)}</div></div>`;
+
+  // Decision Grid
+  const decisions = [
+    { label: '租金合理性', value: rv.t, pass: d.rentPct <= 15, warn: d.rentPct > 8 && d.rentPct <= 15, desc: `占比${fmtP(d.rentPct)}` },
+    { label: '盈利状态', value: pv.t, pass: d.monthProfit > 0, warn: d.monthProfit === 0, desc: `${d.monthProfit >= 0 ? '+' : ''}${fmtW(d.monthProfit)}/月` },
+    { label: '回本速度', value: pbv.t, pass: d.payback <= 24, warn: d.payback > 24 && d.payback <= 36, desc: d.payback >= 999 ? '无法回本' : fmtM(d.payback) },
+    { label: '综合评分', value: grade.g, pass: score >= 55, warn: score >= 40 && score < 55, desc: score + '分' },
+  ];
+  document.getElementById('decisionGrid').innerHTML = decisions.map(d => `
+    <div class="decision-item ${d.pass ? 'di-pass' : d.warn ? 'di-warn' : 'di-fail'}">
+      <div class="di-icon">${d.pass ? '✅' : d.warn ? '⚠️' : '❌'}</div>
+      <div class="di-label">${d.label}</div>
+      <div class="di-value" style="color:${d.pass ? '#237804' : d.warn ? '#d46b08' : '#cf1322'}">${d.value}</div>
+      <div class="di-desc">${d.desc}</div>
+    </div>`).join('');
+
+  // Verdict
+  const vb = document.getElementById('verdictBox');
+  if (score >= 70) vb.innerHTML = `<div class="verdict safe"><span class="verdict-icon">💡</span><div><strong>选址建议：推荐签约</strong><br>该场地租金占比${fmtP(d.rentPct)}，月净利润${fmtW(d.monthProfit)}，${d.payback < 999 ? fmtM(d.payback) + '可回本' : ''}。综合评分${score}分（${grade.g}级），属于优质选址。</div></div>`;
+  else if (score >= 55) vb.innerHTML = `<div class="verdict warn"><span class="verdict-icon">⚠️</span><div><strong>选址建议：可行，建议谈判</strong><br>场地条件基本达标，但${d.rentPct > 12 ? '租金占比偏高（' + fmtP(d.rentPct) + '）' : d.payback > 36 ? '回本周期较长（' + fmtM(d.payback) + '）' : '综合条件一般'}。建议与业主谈判压低租金或争取更多免租期。</div></div>`;
+  else vb.innerHTML = `<div class="verdict danger"><span class="verdict-icon">🚨</span><div><strong>选址建议：不建议签约</strong><br>核心指标不达标：${d.monthProfit < 0 ? '月亏损' + fmtW(Math.abs(d.monthProfit)) : ''}${d.rentPct > 15 ? '租金占比' + fmtP(d.rentPct) + '过高' : ''}${d.payback > 36 || d.payback >= 999 ? '回本周期过长' : ''}。建议寻找性价比更高的场地。</div></div>`;
+
+  // Sensitivity Table
+  const baseUnit = V('rentUnit') || 35;
+  const scenarios = [
+    { label: '偏低（-30%）', rent: baseUnit * 0.7 },
+    { label: '较低（-15%）', rent: baseUnit * 0.85 },
+    { label: '当前报价', rent: baseUnit, current: true },
+    { label: '较高（+15%）', rent: baseUnit * 1.15 },
+    { label: '偏高（+30%）', rent: baseUnit * 1.3 },
+  ];
+  const sb = document.getElementById('sensitivityBody');
+  sb.innerHTML = '';
+  scenarios.forEach(sc => {
+    const sd = calc(sc.rent);
+    const sp = overallScore(sd);
+    const sg = gradeLabel(sp);
+    const tr = document.createElement('tr');
+    tr.className = sc.current ? 'current-row' : '';
+    tr.innerHTML = `<td>${sc.label}<br><span style="color:#888;font-size:11px">${fmt(sc.rent)}元/㎡</span></td>
+      <td>${fmtW(sd.monthRentTotal)}</td>
+      <td style="font-weight:700;color:${sd.monthProfit >= 0 ? '#237804' : '#cf1322'}">${fmtW(sd.monthProfit)}</td>
+      <td>${sd.revenue > 0 ? fmtP(sd.monthProfit / sd.revenue * 100) : '-'}</td>
+      <td>${sd.payback >= 999 ? '-' : fmtM(sd.payback)}</td>
+      <td style="color:${rentVerdict(sd.rentPct).c}">${fmtP(sd.rentPct)}</td>
+      <td><span style="display:inline-block;padding:3px 10px;border-radius:10px;background:${sg.c === '#cf1322' ? '#fff1f0' : sg.c === '#faad14' ? '#fffbe6' : '#f6ffed'};color:${sg.c};font-size:12px;font-weight:700">${sg.g} ${sp}分</span></td>`;
+    sb.appendChild(tr);
+  });
+
+  // Forecast
+  const fb = document.getElementById('forecastBody');
+  document.getElementById('increaseLabel').textContent = '（' + getIncreaseLabel(d.incP.mode, d.incP.rate, d.incP.interval) + '）';
+  fb.innerHTML = '';
+  let cumProfit = -d.invest;
+  let prevMonthRent = d.monthRentTotal;
+  for (let y = 1; y <= d.years; y++) {
+    const yrMonthRent = getYearMonthRent(d.monthRentTotal, y, d.incP.interval, d.incP.rate);
+    const yrRevenue = d.revenue * 12;
+    const yrGross = yrRevenue * d.margin;
+    const yrFixed = d.monthFixed * 12;
+    const yrRentTotal = yrMonthRent * 12;
+    const yrProfit = yrGross - yrFixed - yrRentTotal;
+    cumProfit += yrProfit;
+    const rentUp = yrMonthRent > prevMonthRent + 1; // Flag if rent increased this year
+    prevMonthRent = yrMonthRent;
+    const tierNum = d.incP.interval > 0 ? Math.floor((y - 1) / d.incP.interval) + 1 : 0;
+    const isTierStart = d.incP.interval > 0 && (y - 1) % d.incP.interval === 0;
+    const tr = document.createElement('tr');
+    tr.className = y === 1 ? 'current-row' : rentUp ? 'danger-row' : '';
+    const tierLabel = d.incP.interval <= 0 ? '固定' : '第' + tierNum + '档' + (rentUp ? ' ⬆+' + (d.incP.rate*100).toFixed(0) + '%' : '');
+    tr.innerHTML = `<td>第${y}年${y === 1 ? '(首年)' : ''}</td>
+      <td style="${isTierStart && d.incP.interval > 0 ? 'font-weight:700;color:#722ed1' : ''}">${tierLabel}</td>
+      <td style="${rentUp ? 'font-weight:700;color:#cf1322' : ''}">${fmtW(yrMonthRent)}</td>
+      <td>${fmtW(yrRentTotal)}</td>
+      <td style="font-weight:700;color:${yrProfit >= 0 ? '#237804' : '#cf1322'}">${fmtW(yrProfit)}</td>
+      <td style="font-weight:700;color:${cumProfit >= 0 ? '#237804' : '#cf1322'}">${fmtW(cumProfit)}</td>`;
+    fb.appendChild(tr);
+  }
+}
+
+// ===== Report =====
+function generateReport() {
+  const d = calc();
+  const score = overallScore(d);
+  const grade = gradeLabel(score);
+  const rv = rentVerdict(d.rentPct);
+  const pv = profitVerdict(d.monthProfit);
+  const pbv = paybackVerdict(d.payback);
+  const name = document.getElementById('siteName').value || '待定场地';
+
+  const rc = document.getElementById('reportContent');
+  rc.innerHTML = `
+    <div class="report-block">
+      <h3>一、场地基本信息</h3>
+      <p><strong>场地名称：</strong>${name}</p>
+      <p><strong>租赁面积：</strong>${fmt(d.area)} ㎡</p>
+      <p><strong>月租金单价：</strong>${fmt(d.rentUnit)} 元/㎡/月（含物业费 ${fmt(d.propUnit)} 元/㎡/月）</p>
+      <p><strong>首年月租金总额：</strong>${fmtW(d.monthRentTotal)}</p>
+      <p><strong>租赁年限：</strong>${d.years} 年（免租期 ${d.freeM} 个月）</p>
+      <p><strong>递增方式：</strong>${getIncreaseLabel(d.incP.mode, d.incP.rate, d.incP.interval)}</p>
+      ${d.incP.interval > 0 ? buildScheduleText(d) : ''}
+      <p><strong>初始投入：</strong>${V('initialInvest')} 万元</p>
+      <p><strong>合同期总租金（含递增+扣免租）：</strong>${fmtW(d.totalRent)}</p>
+      <p><strong>合同期月均租金：</strong>${fmtW(d.avgYearRent / 12)}</p>
+    </div>
+
+    <div class="report-block">
+      <h3>二、经营指标</h3>
+      <p><strong>预计月营业额：</strong>${V('monthlyRevenue')} 万元</p>
+      <p><strong>综合毛利率：</strong>${V('grossMargin')}%</p>
+      <p><strong>月毛利额：</strong>${fmtW(d.monthGross)}</p>
+      <p><strong>月固定经营成本：</strong>${fmtW(d.monthFixed)}（人工 ${V('laborCost')}万 + 水电 ${V('utilityCost')}万 + 营销 ${V('marketingCost')}万 + 其他 ${V('otherCost')}万）</p>
+      <p><strong>月净利润：</strong>${fmtW(d.monthProfit)}</p>
+      <p><strong>可承受最高月租金：</strong>${fmtW(d.maxRent)}</p>
+    </div>
+
+    <div class="report-block">
+      <h3>三、核心效率指标</h3>
+      <p><strong>坪效：</strong>${fmt(d.pingxiao)} 元/㎡/月（月营业额 ÷ 面积）</p>
+      <p><strong>租金占营业额比：</strong>${fmtP(d.rentPct)}</p>
+      <p><strong>静态回本周期：</strong>${d.payback >= 999 ? '无法回本（持续亏损）' : fmtM(d.payback)}</p>
+    </div>
+
+    <div class="report-block ${score >= 55 ? 'safe-block' : score >= 40 ? 'warn-block' : 'danger-block'}">
+      <h3>四、综合评估结论</h3>
+      <p><strong>综合评分：</strong>${score} 分（${grade.g}级）— ${grade.d}</p>
+      <p><strong>租金评估：</strong>${rv.t}（租金/营业额 = ${fmtP(d.rentPct)}，行业参考标准：＜8%优质，8-12%正常，12-15%谨慎，＞15%不建议）</p>
+      <p><strong>盈利评估：</strong>${pv.t}（月净利润 ${d.monthProfit >= 0 ? '+' : ''}${fmtW(d.monthProfit)}，${d.monthProfit > 0 ? '盈利能力达标' : '需要提升营业额或压缩成本'}）</p>
+      <p><strong>回本评估：</strong>${pbv.t}（${d.payback >= 999 ? '当前模型下无法回本' : '预计 ' + fmtM(d.payback) + ' 回收初始投入'}）</p>
+    </div>
+
+    <div class="report-block">
+      <h3>五、风险提示与建议</h3>
+      ${genAdvice(d, score, rv, pv, pbv)}
+    </div>
+
+    <div class="report-block">
+      <h3>六、情景分析摘要</h3>
+      <p>按当前参数，若月租金单价变动，影响如下：</p>
+      <p>• 单价降至 ${fmt(d.rentUnit * 0.7)} 元/㎡ → 月净利润 ${fmtW(calc(d.rentUnit * 0.7).monthProfit)}，评分 ${overallScore(calc(d.rentUnit * 0.7))}分</p>
+      <p>• 当前单价 ${fmt(d.rentUnit)} 元/㎡ → 月净利润 ${fmtW(d.monthProfit)}，评分 ${score}分</p>
+      <p>• 单价升至 ${fmt(d.rentUnit * 1.3)} 元/㎡ → 月净利润 ${fmtW(calc(d.rentUnit * 1.3).monthProfit)}，评分 ${overallScore(calc(d.rentUnit * 1.3))}分</p>
+    </div>
+
+    <div style="margin-top:20px;padding-top:14px;border-top:1px solid #eee;font-size:11px;color:#ccc;text-align:center">
+      报告生成时间：${new Date().toLocaleString('zh-CN')} · 转转二手车选址评估工具 · 仅供内部参考
+    </div>`;
+
+  document.getElementById('reportSection').classList.add('show');
+}
+
+// Build rental schedule text for report
+function buildScheduleText(d) {
+  const tiers = [];
+  const totalTiers = Math.ceil(d.years / d.incP.interval);
+  for (let t = 0; t < totalTiers; t++) {
+    const startYear = t * d.incP.interval + 1;
+    const endYear = Math.min((t + 1) * d.incP.interval, d.years);
+    const monthR = getYearMonthRent(d.monthRentTotal, startYear, d.incP.interval, d.incP.rate);
+    const pct = (d.incP.rate * 100).toFixed(0);
+    tiers.push('第' + (t + 1) + '档（第' + startYear + '-' + endYear + '年）：' + fmtW(monthR) + '/月' + (t === 0 ? '' : '，较上档+' + pct + '%'));
+  }
+  return '<p><strong>递增明细：</strong></p>' + tiers.map(t => '<p style="margin-left:16px;color:#555">• ' + t + '</p>').join('');
+}
+
+function genAdvice(d, score, rv, pv, pbv) {
+  let tips = [];
+  if (d.rentPct > 15) tips.push('<p>🔴 <strong>租金占比过高（' + fmtP(d.rentPct) + '）</strong>，远超15%红线，严重挤压利润空间。建议：①与业主谈判降低租金单价；②争取更长免租期；③考虑面积更小或单价更低的替代场地。</p>');
+  else if (d.rentPct > 12) tips.push('<p>🟡 <strong>租金占比偏高（' + fmtP(d.rentPct) + '）</strong>，建议尝试将租金单价压至' + fmt(d.area > 0 ? d.revenue * 0.12 / d.area : 0) + '元/㎡以下，使占比降至12%以内。</p>');
+  else tips.push('<p>🟢 <strong>租金占比合理（' + fmtP(d.rentPct) + '）</strong>，在行业健康范围内。</p>');
+
+  if (d.monthProfit < 0) tips.push('<p>🔴 <strong>月度亏损 ' + fmtW(Math.abs(d.monthProfit)) + '</strong>，当前营业额无法覆盖全部成本。需要：①提升月营业额至少' + fmtW(Math.abs(d.monthProfit) / d.margin) + '（毛利率' + V('grossMargin') + '%下）；②或压缩月固定成本至少' + fmtW(Math.abs(d.monthProfit)) + '。</p>');
+  else if (d.monthProfit < d.revenue * 0.03) tips.push('<p>🟡 <strong>利润偏薄（利润率仅' + fmtP(d.monthProfit / d.revenue * 100) + '）</strong>，抗风险能力弱。建议优化采购渠道降低车辆成本，同时加大营销投入提升销量。</p>');
+
+  if (d.payback > 36 && d.payback < 999) tips.push('<p>🟡 <strong>回本周期较长（' + fmtM(d.payback) + '）</strong>，超过3年存在一定市场风险。建议：①降低初始投入（如选择已有展厅装修的场地）；②争取更长免租期减少前期资金压力。</p>');
+  else if (d.payback <= 24) tips.push('<p>🟢 <strong>回本周期理想（' + fmtM(d.payback) + '）</strong>，投资回报效率高。</p>');
+
+  if (d.pingxiao < 200) tips.push('<p>🟡 <strong>坪效偏低（' + fmt(d.pingxiao) + '元/㎡/月）</strong>，场地利用效率不高。建议优化展厅布局，增加库存周转率。</p>');
+  
+  // Rental increase risk warning
+  if (d.incP.rate > 0.08 && d.incP.interval <= 3) {
+    const lastYearMonthRent = getYearMonthRent(d.monthRentTotal, d.years, d.incP.interval, d.incP.rate);
+    tips.push('<p>🟡 <strong>递增条件偏苛刻（' + getIncreaseLabel(d.incP.mode, d.incP.rate, d.incP.interval) + '）</strong>，合同末年月租金将达' + fmtW(lastYearMonthRent) + '（首年' + fmtW(d.monthRentTotal) + '，涨幅' + ((lastYearMonthRent/d.monthRentTotal - 1)*100).toFixed(0) + '%），需确保营业额同步增长。</p>');
+  } else if (d.incP.rate > 0) {
+    const lastYearMonthRent = getYearMonthRent(d.monthRentTotal, d.years, d.incP.interval, d.incP.rate);
+    tips.push('<p>🟢 <strong>递增条件合理（' + getIncreaseLabel(d.incP.mode, d.incP.rate, d.incP.interval) + '）</strong>，合同末年月租金' + fmtW(lastYearMonthRent) + '，在可控范围内。</p>');
+  }
+
+  if (score >= 70) tips.push('<p>✅ <strong>综合评价：该场地条件优秀，建议积极推进签约。</strong>签约前注意确认：①合同年限不低于10年；②产权清晰、消防合规；③免租期争取6个月以上。</p>');
+
+  return tips.join('');
+}
+
+// ===== Multi-Site Compare =====
+let sitesInited = false;
+let currentSite = 0;
+const siteData = [
+  { name:'场地A', area:7000, rentUnit:35, propUnit:5, years:10, freeM:3, invest:500, revenue:350, margin:15, labor:30, utility:5, marketing:8, other:3 },
+  { name:'场地B', area:5000, rentUnit:28, propUnit:4, years:10, freeM:2, invest:350, revenue:250, margin:14, labor:22, utility:4, marketing:6, other:2 },
+  { name:'场地C', area:9000, rentUnit:40, propUnit:5, years:8, freeM:3, invest:600, revenue:400, margin:16, labor:35, utility:6, marketing:10, other:4 },
+  { name:'场地D', area:6000, rentUnit:30, propUnit:4, years:10, freeM:6, invest:400, revenue:280, margin:15, labor:25, utility:4, marketing:7, other:3 },
+];
+
+function initSites() {
+  sitesInited = true;
+  renderSiteForm();
+}
+
+function switchSite(idx) {
+  currentSite = idx;
+  document.querySelectorAll('#siteTabs .sc-btn').forEach((b,i) => b.classList.toggle('active', i === idx));
+  renderSiteForm();
+}
+
+function renderSiteForm() {
+  const s = siteData[currentSite];
+  const fields = [
+    {id:'sn_name',label:'场地名称',val:s.name,step:1},
+    {id:'sn_area',label:'面积（㎡）',val:s.area,step:100},
+    {id:'sn_rent',label:'租金单价（元/㎡/月）',val:s.rentUnit,step:0.5},
+    {id:'sn_prop',label:'物业费（元/㎡/月）',val:s.propUnit,step:0.5},
+    {id:'sn_years',label:'租赁年限（年）',val:s.years,step:1},
+    {id:'sn_free',label:'免租期（月）',val:s.freeM,step:1},
+    {id:'sn_invest',label:'初始投入（万元）',val:s.invest,step:10},
+    {id:'sn_rev',label:'月营业额（万元）',val:s.revenue,step:10},
+    {id:'sn_margin',label:'毛利率（%）',val:s.margin,step:0.5},
+    {id:'sn_labor',label:'月人工（万元）',val:s.labor,step:1},
+    {id:'sn_util',label:'月水电（万元）',val:s.utility,step:0.5},
+    {id:'sn_mkt',label:'月营销（万元）',val:s.marketing,step:1},
+    {id:'sn_other',label:'月其他（万元）',val:s.other,step:0.5},
+  ];
+  document.getElementById('siteForms').innerHTML = `<div class="form-grid">${fields.map(f => `
+    <div class="form-item">
+      <label>${f.label}</label>
+      <input type="number" id="${f.id}" value="${f.val}" step="${f.step}" min="0" inputmode="decimal">
+    </div>`).join('')}</div>`;
+}
+
+function readSiteForm() {
+  const g = id => parseFloat(document.getElementById(id)?.value) || 0;
+  const n = id => document.getElementById(id)?.value || '';
+  return { name: n('sn_name'), area: g('sn_area'), rentUnit: g('sn_rent'), propUnit: g('sn_prop'),
+    years: g('sn_years'), freeM: g('sn_free'), invest: g('sn_invest'), revenue: g('sn_rev'),
+    margin: g('sn_margin'), labor: g('sn_labor'), utility: g('sn_util'), marketing: g('sn_mkt'), other: g('sn_other') };
+}
+
+function calcSite(s) {
+  const mr = s.area * s.rentUnit + s.area * s.propUnit;
+  const rev = s.revenue * 10000;
+  const mg = rev * s.margin / 100;
+  const fc = (s.labor + s.utility + s.marketing + s.other) * 10000;
+  const mp = mg - fc - mr;
+  const rp = rev > 0 ? mr / rev * 100 : 0;
+  const px = s.area > 0 ? rev / s.area : 0;
+  const pb = mp > 0 ? s.invest * 10000 / mp : 999;
+  const maxR = mg - fc;
+  let sc = 0;
+  if (rp <= 8) sc += 30; else if (rp <= 12) sc += 22; else if (rp <= 15) sc += 12; else sc += 3;
+  if (mp > 0) sc += mp > rev * 0.05 ? 30 : 20; else sc += 5;
+  if (pb <= 24) sc += 30; else if (pb <= 36) sc += 18; else sc += 5;
+  if (px >= 500) sc += 10; else if (px >= 300) sc += 7; else if (px >= 100) sc += 3;
+  return { ...s, mr, mg, fc, mp, rp, px, pb, maxR, sc };
+}
+
+function compareSites() {
+  // Save current form
+  siteData[currentSite] = readSiteForm();
+  const results = siteData.map(s => calcSite(s)).filter(s => s.area > 0).sort((a, b) => b.sc - a.sc);
+  if (results.length < 2) { alert('至少填写2个场地的参数'); return; }
+  
+  let html = `<div class="table-wrap"><table>
+    <thead><tr><th>排名</th><th>场地</th><th>面积</th><th>月租金</th><th>月净利</th><th>租金占比</th><th>坪效</th><th>回本月数</th><th>评分</th><th>等级</th></tr></thead><tbody>`;
+  results.forEach((r, i) => {
+    const gl = gradeLabel(r.sc);
+    const tr = document.createElement('tr');
+    tr.className = i === 0 ? 'good-row' : '';
+    html += `<tr class="${i === 0 ? 'good-row' : ''}">
+      <td style="font-size:18px;font-weight:800">${i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : '#' + (i+1)}</td>
+      <td style="font-weight:600;text-align:left">${r.name || '未命名'}</td>
+      <td>${fmt(r.area)}㎡</td>
+      <td>${fmtW(r.mr)}</td>
+      <td style="font-weight:700;color:${r.mp >= 0 ? '#237804' : '#cf1322'}">${fmtW(r.mp)}</td>
+      <td style="color:${rentVerdict(r.rp).c}">${fmtP(r.rp)}</td>
+      <td>${fmt(r.px)}元</td>
+      <td>${r.pb >= 999 ? '-' : fmtM(r.pb)}</td>
+      <td style="font-weight:800;color:${gl.c}">${r.sc}</td>
+      <td><span style="display:inline-block;padding:3px 10px;border-radius:10px;background:${gl.c === '#cf1322' ? '#fff1f0' : gl.c === '#faad14' ? '#fffbe6' : '#f6ffed'};color:${gl.c};font-size:12px;font-weight:700">${gl.g}</span></td></tr>`;
+  });
+  html += '</tbody></table></div>';
+
+  const best = results[0];
+  const gl = gradeLabel(best.sc);
+  html += `<div class="verdict ${best.sc >= 70 ? 'safe' : best.sc >= 55 ? 'warn' : 'danger'}" style="margin-top:14px">
+    <span class="verdict-icon">🏆</span>
+    <div><strong>推荐场地：${best.name || '未命名'}（${best.sc}分 ${gl.g}级）</strong><br>
+    月净利润 ${fmtW(best.mp)}，坪效 ${fmt(best.px)}元/㎡/月，${best.pb < 999 ? fmtM(best.pb) + '可回本' : '需优化经营'}。
+    ${results.length > 1 ? '相比第2名"' + (results[1].name||'未命名') + '"（' + results[1].sc + '分），领先' + (best.sc - results[1].sc) + '分。' : ''}</div></div>`;
+
+  document.getElementById('compareResult').innerHTML = html;
+}
+
+// Init
+window.onload = () => {
+  onModeChange(); // Init increase mode UI
+  calculate();
+  // Tab buttons
+  const nav = document.querySelector('.tab-nav');
+  if (!nav) {
+    const tabsDiv = document.createElement('div');
+    tabsDiv.className = 'tab-nav';
+    tabsDiv.innerHTML = '<button class="tab-btn active" onclick="switchTab(1)">📊 评估测算</button><button class="tab-btn" onclick="switchTab(2)">📋 评估报告</button><button class="tab-btn" onclick="switchTab(3)">🔍 多场地对比</button>';
+    document.querySelector('.container').insertBefore(tabsDiv, document.querySelector('.header'));
+  }
+};
+</script>
+</body>
+</html>
